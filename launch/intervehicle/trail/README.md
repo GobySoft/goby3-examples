@@ -25,6 +25,8 @@ cd launch/intervehicle/trail
 
 Then open <http://localhost:50000/map>. The AUVs report every few seconds and the USV more often. `CTRL+C` stops everything.
 
+`goby_liaison` keeps each vehicle's track from when it starts (for `history_seconds`, two hours by default), so the page can be opened at any point in the mission, and every browser shows the same tracks.
+
 - The layer control at the map's top right picks the background: GEBCO bathymetry or OpenStreetMap, with NOAA's depths and chart (US waters only) and OpenSeaMap's seamarks as overlays. Add ENC uploads an S-57 cell (`.000`, or NOAA's `.zip`), such as [US5MA1FJ](https://www.charts.noaa.gov/ENCs/US5MA1FJ.zip) for this area, which is kept in `~/.goby/liaison/enc` and drawn as another overlay. Converting it needs GDAL (`apt install gdal-bin`).
 - Show depth adds a gauge beside each AUV, from the surface at the top to 5000 m at the bottom on a log scale.
 - `trail_map_tiles=none ./all.launch` uses no tiles at all, as on a vessel with no internet connection.
@@ -58,7 +60,9 @@ Run with the mission up and a browser on the Map tab. Selectors are the style cl
 | Follow | Pick usv in Follow; wait two updates; drag the map. | usv stays within 20 px of the map centre and its row is `.followed`; the drag sets Follow back to None. |
 | Fit all | Zoom in three times, click Fit all. | All markers are inside the map. |
 | Pause | Click Pause, wait 5 s, click Resume. | No marker moved while paused and the button read Resume; all moved after. |
-| Clear tracks | Click Clear tracks. | Tracks are empty; markers remain. |
+| Clear tracks | Click Clear tracks; then reload. | Tracks are empty and markers remain, in this browser only; the reload shows the kept tracks again. |
+| Open late | Start the mission, wait two minutes, then open the page. | Every vehicle's track already shows those two minutes. |
+| Two browsers | Open the page in two browser profiles and compare. | The same vehicles, positions and tracks in both. |
 | Show age | Check Show age. | Every marker's label shows the time since its last position (stale ones always do). |
 | Trail | Set the Trail slider to 30 s, then to All; stop auv0's manager with Trail at 30 s. | Each track shows only its last 30 s, then everything kept; auv0's trail empties 30 s after its last position. |
 | Layers | Open the layer control; pick OpenStreetMap and switch on the seamarks; reload. | Starts on GEBCO with the NOAA chart; tiles come from the chosen servers; the choice is kept after the reload. |
@@ -69,5 +73,5 @@ Run with the mission up and a browser on the Map tab. Selectors are the style cl
 | Full screen | Click Full screen; press Esc. | The map and its controls fill the screen and the bar is hidden; Esc returns to the dragged height. |
 | Tab switching | Open Scope for 15 s, return to Map. | Tracks include the points received while away; no console errors. |
 | Stale | Stop `goby3_example_trail_auv_manager` for auv0; wait 30 s. | auv0's marker and row are `.stale` with a growing age; the others are not; Fit all leaves auv0 out. |
-| Second session | Open the page in a second browser profile, then close it. | The first page keeps updating. |
+| Second session | Open the page in a second browser profile, then close it. | The first page keeps updating, and the second showed the tracks from before it opened. |
 | Visual | Screenshot each tile variant. | Arrows point along the tracks, labels are legible at the default zoom, and nothing overflows the page. |
