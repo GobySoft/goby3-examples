@@ -1,0 +1,19 @@
+syntax = "proto2";
+import "goby/middleware/protobuf/app_config.proto";
+import "goby/zeromq/protobuf/interprocess_config.proto";
+
+package goby3_examples.trail;
+
+message ContactConfig
+{
+    optional goby.middleware.protobuf.AppConfig app = 1;
+    optional goby.zeromq.protobuf.InterProcessPortalConfig interprocess = 2;
+
+    optional string name = 10 [default = "ferry"];
+    // the ferry runs back and forth between these, in metres on the datum
+    optional double start_x = 11 [default = -300];
+    optional double start_y = 12 [default = 1500];
+    optional double end_x = 13 [default = 1600];
+    optional double end_y = 14 [default = -200];
+    optional double speed = 15 [default = 5];  // m/s
+}
