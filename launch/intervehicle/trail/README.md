@@ -5,14 +5,15 @@ A USV drives a survey line while AUVs trail it underwater, each relaying its pos
 ```
                  satellite link                     acoustic link
   topside  <------------------------>  usv  <------------------------>  auv0, auv1, ...
-  goby_liaison (Map tab)                pHelmIvP: survey line            pHelmIvP: BHV_Trail on the USV
+  goby_liaison (Map tab)                pHelmIvP: survey line,           pHelmIvP: BHV_Trail on the USV
+                                          BHV_AvoidCollision on the ferry
   topside_manager:                      usv_manager:                     auv_manager:
     NavigationReport -> NodeStatus        sends own position,              sends own position,
                                           relays the AUVs' positions       passes the USV's position to
-                                                                           the helm via goby_moos_gateway
+                                          and the ferry's                  the helm via goby_moos_gateway
 ```
 
-A ferry, `goby3_example_trail_contact` on the topside, runs back and forth across the survey area as a contact the vehicles do not report.
+A ferry runs back and forth across the survey area. The USV's AIS receiver hears it (`goby3_example_trail_contact`, on the USV): the trail MOOS plugin passes it to the helm as a `NODE_REPORT`, where `BHV_AvoidCollision` steers the USV to pass at least 100 m from it (`config/usv.bhv`), and `usv_manager` relays it to the topside over the satellite link.
 
 Each vehicle runs `goby_basic_frontseat_simulator` and `goby_frontseat_interface` driven by a MOOS-IvP helm. Positions cross both links as the DCCL `NavigationReport` in `src/intervehicle/trail/nav.proto`; the topside republishes them as `NodeStatus` on `goby::middleware::frontseat::node_status`, which the Map tab reads. Both links are UDP multicast on this machine, with time-division MAC slots standing in for the real link rates.
 
@@ -30,7 +31,7 @@ Then open <http://localhost:50000/map>. The AUVs report every few seconds and th
 `goby_liaison` keeps each vehicle's track from when it starts (for `history_seconds`, two hours by default), so the page can be opened at any point in the mission, and every browser shows the same tracks.
 
 - The layer control at the map's top right picks the background: GEBCO bathymetry or OpenStreetMap, with NOAA's depths and chart (US waters only) and OpenSeaMap's seamarks as overlays. Add ENC uploads an S-57 cell (`.000`, or NOAA's `.zip`), such as [US5MA1FJ](https://www.charts.noaa.gov/ENCs/US5MA1FJ.zip) for this area, which is kept in `~/.goby/liaison/enc` and drawn as another overlay. Converting it needs GDAL (`apt install gdal-bin`).
-- The ferry is drawn as a ship on its own Contacts layer, which the layer control switches off, and the list's Link and Interval columns say how each vehicle's positions arrive: by satellite, or acoustically and relayed by the USV, and how many seconds apart. Both come from this example's own messages (`trail::Contact` and `trail::LinkReport` in `src/intervehicle/trail/topside.proto`) through `MAPPED` sources in `config/trail.pb.cfg.py`, which map Liaison's attributes to their fields. Liaison has no code for either.
+- The ferry is drawn as a ship on its own Contacts layer, which the layer control switches off, with a dashed ring at the closest the USV's helm aims to pass it (`min_util_cpa_dist`, read from `config/usv.bhv`); and the list's Link and Interval columns say how each vehicle's positions arrive: by satellite, or acoustically and relayed by the USV, and how many seconds apart. Both come from this example's own messages (`trail::Contact` and `trail::LinkReport` in `src/intervehicle/trail/topside.proto`) through `MAPPED` sources in `config/trail.pb.cfg.py`, which map Liaison's attributes to their fields. Liaison has no code for either.
 - The Mission layer shows the USV's survey line, read from `config/usv.bhv` so the two cannot drift apart, and an op box 300 m outside it; the Grid layer shows a 200 m grid on the datum; and the map's corner shows the cursor's position in x and y as well as latitude and longitude. All three are configured in `config/trail.pb.cfg.py`.
 - The Acoustic links layer draws a line from the USV to each AUV, which `topside_manager` publishes as a `goby.middleware.protobuf.map.Feature` with each relayed report. Both ends follow their vehicles, and a line disappears 30 s after its AUV was last heard.
 - The Stop survey and Resume survey buttons above the map, and Return here from right-clicking the map (after a question), command the USV. Each publishes a `trail::Command` on the topside, configured as an `action` in `config/trail.pb.cfg.py`; `topside_manager` sends it over the satellite link, and on the USV `usv_manager` passes it to the MOOS gateway, whose trail plugin sets the helm's `DEPLOY`, `RETURN` and `RETURN_UPDATE` (see `config/usv.bhv`). The AUVs keep trailing the USV wherever it goes.
@@ -50,7 +51,7 @@ The simulation runs at 5x real time (`warp` in `config/trail.pb.cfg.py`). Config
 goby test run trail_test.yml
 ```
 
-Launches the mission and passes when the USV and both AUVs, at their trail depths, reach the topside with link reports for the Map tab's columns, each AUV's acoustic link is drawn, the ferry is publishing its position, the commands the buttons send stop and restart the USV, and a new survey redraws the survey line.
+Launches the mission and passes when the USV and both AUVs, at their trail depths, reach the topside with link reports for the Map tab's columns, each AUV's acoustic link is drawn, the ferry, heard by the USV's AIS receiver, reaches the topside, the commands the buttons send stop and restart the USV, and a new survey redraws the survey line.
 
 ## Map tab checklist
 

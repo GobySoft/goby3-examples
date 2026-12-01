@@ -1,18 +1,41 @@
 syntax = "proto2";
 
+import "dccl/option_extensions.proto";
+
 package goby3_examples.trail;
 
-// Topside interprocess messages for goby_liaison's Map tab, which reads them through MAPPED
-// sources (see launch/intervehicle/trail/config/trail.pb.cfg.py). Neither crosses a link.
+// Messages for goby_liaison's Map tab, which reads them through MAPPED sources
+// (see launch/intervehicle/trail/config/trail.pb.cfg.py).
 
-// A ship crossing the survey area, in metres on the datum
+// A ship crossing the survey area, in metres on the datum: heard by the USV's
+// AIS receiver, which its helm avoids, and relayed to the topside over the
+// satellite link
 message Contact
 {
-    required string name = 1;
-    required double x = 2;
-    required double y = 3;
-    required double course = 4;  // degrees
-    required double speed = 5;   // m/s
+    option (dccl.msg) = {
+        codec_version: 4
+        id: 125
+        max_bytes: 32
+        unit_system: "si"
+    };
+
+    required string name = 1 [(dccl.field).max_length = 10];
+    required double x = 2 [(dccl.field) = {
+        min: -10000
+        max: 10000
+        precision: 0
+        units { derived_dimensions: "length" }
+    }];
+    required double y = 3 [(dccl.field) = {
+        min: -10000
+        max: 10000
+        precision: 0
+        units { derived_dimensions: "length" }
+    }];
+    required double course = 4
+        [(dccl.field) = { min: 0 max: 360 precision: 0 }];  // degrees
+    required double speed = 5
+        [(dccl.field) = { min: 0 max: 20 precision: 1 }];  // m/s
 }
 
 // How a vehicle's last position reached the topside

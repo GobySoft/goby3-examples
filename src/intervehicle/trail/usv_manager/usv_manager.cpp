@@ -10,8 +10,8 @@
 using goby::glog;
 using Base = goby::zeromq::SingleThreadApplication<goby3_examples::trail::USVManagerConfig>;
 
-// Sends the USV's position to the AUVs and topside, relays the AUVs' positions topside, and
-// passes commands from the topside to its helm
+// Sends the USV's position to the AUVs and topside, relays the AUVs' positions and the
+// contacts its AIS receiver hears topside, and passes commands from the topside to its helm
 class USVManager : public Base
 {
   public:
@@ -23,6 +23,17 @@ class USVManager : public Base
                 intervehicle().publish<trail::groups::usv_nav>(
                     trail::to_dccl(status, cfg().vehicle_id(), geodesy()), trail::nav_publisher());
             });
+
+        interprocess()
+            .subscribe<trail::groups::contact, trail::Contact,
+                       goby::middleware::MarshallingScheme::PROTOBUF>(
+                [this](const trail::Contact& contact)
+                {
+                    // only one group carries contacts, so the message need not say which
+                    intervehicle().publish<trail::groups::contact_link>(
+                        contact, goby::middleware::Publisher<trail::Contact>(
+                                     {}, [](trail::Contact&, const goby::middleware::Group&) {}));
+                });
 
         // commands from the topside, for the helm through the MOOS gateway
         goby::middleware::intervehicle::protobuf::TransporterConfig command_cfg;

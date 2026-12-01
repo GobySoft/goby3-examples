@@ -18,7 +18,8 @@ using Base = goby::zeromq::SingleThreadApplication<goby3_examples::trail::Topsid
 
 // Republishes every vehicle's position received over the satellite link as a NodeStatus on the
 // interprocess layer, where topside tools such as goby_liaison's Map tab pick it up, with a
-// LinkReport saying how it arrived and, for an AUV, a line showing its acoustic link
+// LinkReport saying how it arrived and, for an AUV, a line showing its acoustic link; and
+// republishes the contacts the USV's AIS receiver hears
 class TopsideManager : public Base
 {
   public:
@@ -63,6 +64,20 @@ class TopsideManager : public Base
                         command, goby::middleware::Publisher<trail::Command>(
                                      {}, [](trail::Command&, const goby::middleware::Group&) {}));
                 });
+
+        // the newest of each contact the USV's AIS receiver hears, for the Map tab
+        goby::middleware::protobuf::TransporterConfig contact_subscriber;
+        *contact_subscriber.mutable_intervehicle() = intervehicle_cfg;
+        intervehicle().subscribe<trail::groups::contact_link, trail::Contact>(
+            [this](const trail::Contact& contact)
+            {
+                interprocess()
+                    .publish<trail::groups::contact, trail::Contact,
+                             goby::middleware::MarshallingScheme::PROTOBUF>(contact);
+            },
+            goby::middleware::Subscriber<trail::Contact>(contact_subscriber,
+                                                         [](const trail::Contact&)
+                                                         { return trail::groups::contact_link; }));
 
         // relayed AUV reports interleave, so keep them all rather than only the newest
         buffer.set_ack_required(true);

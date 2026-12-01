@@ -40,3 +40,27 @@ Behavior = BHV_Waypoint
   slip_radius    = 15.0
   points         = 0,0
 }
+
+// away from the ferry, which the USV's AIS receiver hears (goby3_example_trail_contact): the
+// helm's priority for this grows from pwt_outer_dist to pwt_inner_dist, and it aims to pass no
+// closer than min_util_cpa_dist (drawn round the ferry on goby_liaison's Map tab)
+Behavior = BHV_AvoidCollision
+{
+  name      = avoid_ferry
+  pwt       = 300
+  condition = DEPLOY = true
+  contact   = ferry
+  // the ferry is always the contact, so stay on when it is out of range
+  perpetual = true
+
+  on_no_contact_ok = true
+  extrapolate      = true
+  decay            = 30,60
+
+  pwt_outer_dist    = 400
+  pwt_inner_dist    = 150
+  completed_dist    = 500
+  min_util_cpa_dist = 100
+  max_util_cpa_dist = 200
+  pwt_grade         = linear
+}
