@@ -50,8 +50,11 @@ jobs:
       image: ${{ matrix.image }}
 
     env:
-      CC: /usr/bin/clang
-      CXX: /usr/bin/clang++
+      # GCC, not clang: the Julia examples' C++ must share JlCxx's template statics with the
+      # GCC-built libcxxwrap_julia, which only GCC's STB_GNU_UNIQUE symbols do. Built with clang,
+      # they fail at load with "No appropriate factory for type v".
+      CC: /usr/bin/gcc
+      CXX: /usr/bin/g++
       DEBIAN_FRONTEND: noninteractive
       DEBIAN_PRIORITY: critical
       DEBCONF_NOWARNINGS: "yes"
@@ -75,7 +78,13 @@ jobs:
         run: echo "deb [signed-by=/usr/share/keyrings/gobysoft-archive-keyring.gpg] http://packages.gobysoft.org/ubuntu/continuous/ ${DISTRO_RELEASE_CODENAME}/" >> /etc/apt/sources.list.d/gobysoft_continuous.list
 
       - name: Update apt packages and install goby3 headers and applications
-        run: apt-get update && apt-get -y remove libdccl3-dev libdccl3 && apt-get -y dist-upgrade && apt-get -y install libgoby3-dev goby3-apps clang
+        # libdccl5-dev and dccl5-compiler are named because libgoby3-dev also accepts the dccl4
+        # ones that some images ship, and the examples would then build against dccl4 while
+        # libgoby links dccl5. Naming them removes the dccl4 packages, which they conflict with.
+        # clang is for goby3-clang-tool, which needs its builtin headers.
+        run: >
+          apt-get update && apt-get -y dist-upgrade
+          && apt-get -y install libdccl5-dev dccl5-compiler libgoby3-dev goby3-apps g++ clang
 
       # libgoby3-dev only recommends these, and the image may not install recommends
       - name: Install MOOS, interface tool and figure dependencies
@@ -141,8 +150,16 @@ jobs:
             fi
           done
 
+      # the linker only warns when the examples and libgoby link different versions of a library
       - name: Build examples
-        run: cd build && cmake --build . -- -j4
+        shell: bash
+        run: |
+          set -o pipefail
+          cd build && cmake --build . -- -j4 2>&1 | tee build.log
+          if grep "may conflict with" build.log; then
+            echo "::error::the examples link a different version of a library than libgoby does"
+            exit 1
+          fi
 
       # these are dropped with only a warning or status message when a dependency isn't found
       - name: Check that the optional examples, figures and checks were built

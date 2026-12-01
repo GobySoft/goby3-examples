@@ -178,6 +178,8 @@ These examples are built only if `julia` is found on the `PATH` and [CxxWrap.jl]
 julia -e 'import Pkg; Pkg.add("CxxWrap")'
 ```
 
+On Linux, build them with GCC (e.g. `CXX=g++`) rather than clang: CxxWrap.jl's `libcxxwrap_julia` is built with GCC, and a clang-built application fails at load with `No appropriate factory for type v`.
+
 They can be explicitly disabled with `-Denable_julia_examples=OFF`. The remaining Julia dependencies (ProtoBuf.jl, YAML.jl) are installed into `build/julia/Goby.jl` at build time.
 
 To run:
