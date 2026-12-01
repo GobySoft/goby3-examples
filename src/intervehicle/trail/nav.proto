@@ -67,7 +67,7 @@ message Command
     option (dccl.msg) = {
         codec_version: 4
         id: 124
-        max_bytes: 32
+        max_bytes: 64
         unit_system: "si"
     };
 
@@ -75,7 +75,8 @@ message Command
     {
         STOP_SURVEY = 1;
         RESUME_SURVEY = 2;
-        RETURN = 3;  // to return_x, return_y
+        RETURN = 3;      // to return_x, return_y
+        NEW_SURVEY = 4;  // replaces the survey line with survey_point
     }
     required Kind kind = 1;
     optional double return_x = 2 [(dccl.field) = {
@@ -90,4 +91,21 @@ message Command
         precision: 0
         units { derived_dimensions: "length" }
     }];
+
+    message Point
+    {
+        required double x = 1 [(dccl.field) = {
+            min: -10000
+            max: 10000
+            precision: 0
+            units { derived_dimensions: "length" }
+        }];
+        required double y = 2 [(dccl.field) = {
+            min: -10000
+            max: 10000
+            precision: 0
+            units { derived_dimensions: "length" }
+        }];
+    }
+    repeated Point survey_point = 4 [(dccl.field).max_repeat = 12];
 }

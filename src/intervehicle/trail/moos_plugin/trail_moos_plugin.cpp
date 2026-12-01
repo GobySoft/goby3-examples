@@ -98,6 +98,20 @@ class USVCommandTranslation : public goby::moos::Translator
                 comms.Notify("DEPLOY", "true");
                 break;
             }
+            case Command::NEW_SURVEY:
+            {
+                if (command.survey_point_size() == 0)
+                    break;
+                std::stringstream points;
+                points << "points=";
+                for (int i = 0, n = command.survey_point_size(); i < n; ++i)
+                    points << (i ? ":" : "") << command.survey_point(i).x() << ","
+                           << command.survey_point(i).y();
+                comms.Notify("SURVEY_UPDATE", points.str());
+                comms.Notify("RETURN", "false");
+                comms.Notify("DEPLOY", "true");
+                break;
+            }
         }
     }
 };

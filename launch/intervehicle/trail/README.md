@@ -34,6 +34,7 @@ Then open <http://localhost:50000/map>. The AUVs report every few seconds and th
 - The Mission layer shows the USV's survey line, read from `config/usv.bhv` so the two cannot drift apart, and an op box 300 m outside it; the Grid layer shows a 200 m grid on the datum; and the map's corner shows the cursor's position in x and y as well as latitude and longitude. All three are configured in `config/trail.pb.cfg.py`.
 - The Acoustic links layer draws a line from the USV to each AUV, which `topside_manager` publishes as a `goby.middleware.protobuf.map.Feature` with each relayed report. Both ends follow their vehicles, and a line disappears 30 s after its AUV was last heard.
 - The Stop survey and Resume survey buttons above the map, and Return here from right-clicking the map (after a question), command the USV. Each publishes a `trail::Command` on the topside, configured as an `action` in `config/trail.pb.cfg.py`; `topside_manager` sends it over the satellite link, and on the USV `usv_manager` passes it to the MOOS gateway, whose trail plugin sets the helm's `DEPLOY`, `RETURN` and `RETURN_UPDATE` (see `config/usv.bhv`). The AUVs keep trailing the USV wherever it goes.
+- Send survey replaces the USV's survey line with a route built on the map: right-click and choose Add to route for each point (up to 12), then click Send survey. Its `action` writes each point into the command with `point` and `$(POINTS)`; the trail plugin sets the helm's `SURVEY_UPDATE`, and `topside_manager` redraws the Mission layer's survey line as it sends the command.
 - Show depth adds a gauge beside each AUV, from the surface at the top to 5000 m at the bottom on a log scale.
 - `trail_map_tiles=none ./all.launch` uses no tiles at all, as on a vessel with no internet connection.
 - Drag the bar under the map to make it taller, or use Expand to fit it to the window or Full screen to fill the screen. `trail_map_fill=1 ./all.launch` starts the map fitted to the window, for a topside display that only shows the map.
@@ -49,7 +50,7 @@ The simulation runs at 5x real time (`warp` in `config/trail.pb.cfg.py`). Config
 goby test run trail_test.yml
 ```
 
-Launches the mission and passes when the USV and both AUVs, at their trail depths, reach the topside with link reports for the Map tab's columns, each AUV's acoustic link is drawn, the ferry is publishing its position, and the commands the buttons send stop and restart the USV.
+Launches the mission and passes when the USV and both AUVs, at their trail depths, reach the topside with link reports for the Map tab's columns, each AUV's acoustic link is drawn, the ferry is publishing its position, the commands the buttons send stop and restart the USV, and a new survey redraws the survey line.
 
 ## Map tab checklist
 
@@ -79,6 +80,7 @@ Run with the mission up and a browser on the Map tab. Selectors are the style cl
 | Acoustic links | Wait for each AUV to report; stop `goby3_example_trail_auv_manager` for auv0 and wait 30 s. | A dashed line runs from the USV to each AUV and follows both as they move; auv0's disappears, and auv1's stays. |
 | Stop and resume | Click Stop survey; when the USV has stopped, click Resume survey. | The status beside the buttons reads Sent Stop survey; within a few seconds the USV's speed is 0.0 and the AUVs gather behind it; after Resume survey it runs at 1.5 m/s along the survey line again. |
 | Return here | Right-click the map well away from the USV, choose Return here and answer Yes; then click Resume survey. | The menu is titled with the point's latitude and longitude; the USV turns for the point and slows to a stop there; Resume survey takes it back to the survey line. |
+| Send survey | Right-click the map three times near the USV, each time choosing Add to route; click Undo point, add it again, then click Send survey and answer Yes. | The route is drawn as numbered points joined by a dashed purple line and the status reads Route: 3 points; the Mission layer's survey line is replaced by the route and the USV turns for it, driving it back and forth. |
 | Show depth | Check Show depth. | Each AUV has a gauge whose fill matches its depth on the log scale; the USV has none. |
 | Add ENC | Upload `US5MA1FJ.zip`. | The status reads Added US5MA1FJ; `~/.goby/liaison/enc/US5MA1FJ/geojson` holds its layers; the overlay ENC US5MA1FJ draws depth areas, contours and aids, and ENC soundings its soundings from zoom 15; each switches off without the other, and both are there after a reload. |
 | Height | Drag the bar under the map down 200 px; reload. | The map grows with the bar and keeps its new height after the reload; a second browser profile starts at 600 px. |
