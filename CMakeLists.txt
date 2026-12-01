@@ -96,6 +96,13 @@ if(enable_julia_examples)
     message(FATAL_ERROR "enable_julia_examples=ON but ${GOBY_JULIA_NOT_FOUND_REASON}")
   endif()
   goby_julia_proto_include_dirs("${DCCL_INCLUDE_DIR}" "${GOBY_INCLUDE_DIR}" "${project_INC_DIR}")
+  # clang emits JlCxx's template statics as weak rather than STB_GNU_UNIQUE, so a clang-built
+  # application gets its own empty copy of the type registry in the GCC-built libcxxwrap_julia
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT APPLE)
+    message(WARNING "The Julia examples built with ${CMAKE_CXX_COMPILER_ID} will fail at load with "
+      "\"No appropriate factory for type v\": build them with GCC (e.g. CXX=g++), or set "
+      "-Denable_julia_examples=OFF")
+  endif()
 endif()
 
 option(export_goby_interfaces "Build Goby Publish/Subscribe interface files (YML) from code" OFF)
