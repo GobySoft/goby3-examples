@@ -12,4 +12,6 @@ message USVManagerConfig
     required int32 vehicle_id = 10;
     // acoustic modem ids of the AUVs, whose positions are relayed topside
     repeated int32 auv_modem_id = 11;
+    // satellite modem id of the topside, which sends commands
+    required int32 topside_modem_id = 12;
 }

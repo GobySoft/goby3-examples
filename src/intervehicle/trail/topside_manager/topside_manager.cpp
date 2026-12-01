@@ -36,6 +36,20 @@ class TopsideManager : public Base
             { republish(nav, goby3_examples::trail::LinkReport::SATELLITE); },
             trail::nav_subscriber(intervehicle_cfg));
 
+        // commands from goby_liaison's Map tab, to the USV over the satellite link
+        interprocess()
+            .subscribe<trail::groups::command, trail::Command,
+                       goby::middleware::MarshallingScheme::PROTOBUF>(
+                [this](const trail::Command& command)
+                {
+                    glog.is_verbose() && glog << "Sending " << command.ShortDebugString()
+                                              << std::endl;
+                    // only one group carries commands, so the message need not say which
+                    intervehicle().publish<trail::groups::command_link>(
+                        command, goby::middleware::Publisher<trail::Command>(
+                                     {}, [](trail::Command&, const goby::middleware::Group&) {}));
+                });
+
         // relayed AUV reports interleave, so keep them all rather than only the newest
         buffer.set_ack_required(true);
         buffer.set_max_queue(10);

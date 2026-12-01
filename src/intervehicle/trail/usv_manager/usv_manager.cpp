@@ -10,7 +10,8 @@
 using goby::glog;
 using Base = goby::zeromq::SingleThreadApplication<goby3_examples::trail::USVManagerConfig>;
 
-// Sends the USV's position to the AUVs and topside, and relays the AUVs' positions topside
+// Sends the USV's position to the AUVs and topside, relays the AUVs' positions topside, and
+// passes commands from the topside to its helm
 class USVManager : public Base
 {
   public:
@@ -22,6 +23,25 @@ class USVManager : public Base
                 intervehicle().publish<trail::groups::usv_nav>(
                     trail::to_dccl(status, cfg().vehicle_id(), geodesy()), trail::nav_publisher());
             });
+
+        // commands from the topside, for the helm through the MOOS gateway
+        goby::middleware::intervehicle::protobuf::TransporterConfig command_cfg;
+        command_cfg.add_publisher_id(cfg().topside_modem_id());
+        command_cfg.mutable_buffer()->set_ack_required(true);
+        goby::middleware::protobuf::TransporterConfig command_subscriber;
+        *command_subscriber.mutable_intervehicle() = command_cfg;
+        intervehicle().subscribe<trail::groups::command_link, trail::Command>(
+            [this](const trail::Command& command)
+            {
+                glog.is_verbose() && glog << "Command: " << command.ShortDebugString() << std::endl;
+                interprocess()
+                    .publish<trail::groups::command, trail::Command,
+                             goby::middleware::MarshallingScheme::PROTOBUF>(command);
+            },
+            // only one group carries commands
+            goby::middleware::Subscriber<trail::Command>(command_subscriber,
+                                                         [](const trail::Command&)
+                                                         { return trail::groups::command_link; }));
 
         for (int auv_modem_id : cfg().auv_modem_id())
         {
