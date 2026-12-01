@@ -6,6 +6,8 @@
 #include <goby/middleware/marshalling/protobuf.h>
 
 #include <goby/middleware/frontseat/groups.h>
+#include <goby/middleware/map/groups.h>
+#include <goby/middleware/protobuf/map.pb.h>
 #include <goby/zeromq/application/single_thread.h>
 
 #include "config.pb.h"
@@ -16,7 +18,7 @@ using Base = goby::zeromq::SingleThreadApplication<goby3_examples::trail::Topsid
 
 // Republishes every vehicle's position received over the satellite link as a NodeStatus on the
 // interprocess layer, where topside tools such as goby_liaison's Map tab pick it up, with a
-// LinkReport saying how it arrived
+// LinkReport saying how it arrived and, for an AUV, a line showing its acoustic link
 class TopsideManager : public Base
 {
   public:
@@ -63,6 +65,29 @@ class TopsideManager : public Base
                 10);
         last_report_[status.name()] = now;
         interprocess().publish<trail::groups::link>(report);
+
+        if (link == goby3_examples::trail::LinkReport::ACOUSTIC_VIA_USV)
+            draw_acoustic_link(status.name());
+    }
+
+    // A line from the USV to the AUV for the Map tab. Both ends follow their vehicles, each report
+    // replaces it (same id), and it expires when the AUV has not been heard for a while.
+    void draw_acoustic_link(const std::string& auv)
+    {
+        goby::middleware::protobuf::map::Feature feature;
+        feature.set_id("acoustic_link_" + auv);
+        feature.set_layer("Acoustic links");
+        feature.set_entity(auv);
+        feature.set_duration(30);
+        auto& style = *feature.mutable_style();
+        style.set_stroke("#1c9fcb");
+        style.set_stroke_width(1.5);
+        style.set_opacity(0.8);
+        style.set_dashed(true);
+        auto& path = *feature.add_part()->mutable_path();
+        path.add_point()->set_relative_to("usv");
+        path.add_point()->set_relative_to(auv);
+        interprocess().publish<goby::middleware::map::groups::feature>(feature);
     }
 
     std::map<std::string, std::chrono::steady_clock::time_point> last_report_;

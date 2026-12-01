@@ -6,6 +6,7 @@
 # trail_map_fill (topside), trail_multicast_port (all)
 
 import os
+import re
 import socket
 import sys
 import zlib
@@ -129,6 +130,33 @@ def frontseat():
 # Liaison's layers (GEBCO and OpenStreetMap bases, NOAA chart and OpenSeaMap seamark overlays)
 map_tiles = {'': '', 'none': '  blank_background: true\n'}
 
+def survey_line():
+    """The USV's survey line, from usv.bhv itself, as x/y points on the datum"""
+    text = open(config_dir + '/usv.bhv').read()
+    points = re.search(r'polygon\s*=\s*([-\d.,:]+)', text).group(1).split(':')
+    return [tuple(float(v) for v in p.split(',')) for p in points]
+
+def mission_features():
+    """The survey line and an op box 300 m outside it, for the Map tab's Mission layer"""
+    line = survey_line()
+    margin = 300
+    west, east = min(x for x, _ in line) - margin, max(x for x, _ in line) + margin
+    south, north = min(y for _, y in line) - margin, max(y for _, y in line) + margin
+    point = lambda x, y: 'point {{ x: {:g} y: {:g} }}'.format(x, y)
+    box = ' '.join(point(x, y) for x, y in ((west, south), (east, south), (east, north), (west, north)))
+    return Template('''  feature {
+    id: "opbox" label: "Op box" layer: "Mission"
+    style { stroke: "#b7322c" stroke_width: 2 dashed: true fill_opacity: 0.03 }
+    part { path { closed: true $box } }
+  }
+  feature {
+    id: "survey" label: "Survey line" layer: "Mission"
+    style { stroke: "#e36034" stroke_width: 1.5 opacity: 0.7 }
+    part { path { $line } }
+  }
+  grid { spacing: 200 extent: 1800 }
+''').substitute(box=box, line=' '.join(point(x, y) for x, y in line))
+
 def liaison():
     tiles = os.environ.get('trail_map_tiles', '')
     if tiles not in map_tiles:
@@ -142,7 +170,7 @@ http_port: 50000
 load_shared_library: "$lib"
 pb_map_config {
   stale_timeout_seconds: 30
-$tiles$fill  source { kind: NODE_STATUS }
+$tiles$fill$features  source { kind: NODE_STATUS }
   source {
     kind: MAPPED
     type: "goby3_examples.trail.Contact"
@@ -165,7 +193,7 @@ $tiles$fill  source { kind: NODE_STATUS }
   }
 }
 ''').substitute(lib=examples_lib_dir + '/libgoby3_example_trail_messages.so', tiles=map_tiles[tiles],
-                fill=fill)
+                fill=fill, features=mission_features())
 
 def contact():
     return app_block
