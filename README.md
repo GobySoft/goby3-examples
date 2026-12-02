@@ -290,7 +290,7 @@ In general, it is a key responsibility of the intervehicle subscriber to be able
 
 ### Multi-Vehicle Trail
 
-A USV drives a survey line while AUVs trail it underwater. Each vehicle sends its position over simulated satellite and acoustic links (the intervehicle layer), and the topside republishes them for `goby_liaison`'s Map tab. It is a trimmed copy of the goby3-course `trail` mission, and requires MOOS-IvP and `-Dbuild_moos=ON`.
+A USV drives a survey line while AUVs trail it underwater. Each vehicle sends its position over simulated satellite and acoustic links (the intervehicle layer), and the topside republishes them for `goby_liaison`'s Map tab, which also shows a ferry crossing the survey area and how each position arrived, from the example's own messages through the Map tab's configurable sources. It is a trimmed copy of the goby3-course `trail` mission, and requires MOOS-IvP and `-Dbuild_moos=ON`.
 
 ```
 cd launch/intervehicle/trail

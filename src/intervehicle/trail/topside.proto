@@ -1,0 +1,30 @@
+syntax = "proto2";
+
+package goby3_examples.trail;
+
+// Topside interprocess messages for goby_liaison's Map tab, which reads them through MAPPED
+// sources (see launch/intervehicle/trail/config/trail.pb.cfg.py). Neither crosses a link.
+
+// A ship crossing the survey area, in metres on the datum
+message Contact
+{
+    required string name = 1;
+    required double x = 2;
+    required double y = 3;
+    required double course = 4;  // degrees
+    required double speed = 5;   // m/s
+}
+
+// How a vehicle's last position reached the topside
+message LinkReport
+{
+    required string name = 1;
+    enum Link
+    {
+        SATELLITE = 1;
+        ACOUSTIC_VIA_USV = 2;
+    }
+    required Link link = 2;
+    // seconds since this vehicle's previous report reached the topside; unset for its first
+    optional double interval = 3;
+}

@@ -2,8 +2,8 @@
 
 # Prints the configuration for one application of the intervehicle trail mission.
 # Usage: trail.pb.cfg.py {topside|usv|auv} app_name
-# Environment: trail_n_auvs (usv, auv), trail_auv_index (auv only), trail_map_tiles (topside),
-# trail_multicast_port (all)
+# Environment: trail_n_auvs (usv, auv), trail_auv_index (auv only), trail_map_tiles and
+# trail_map_fill (topside), trail_multicast_port (all)
 
 import os
 import socket
@@ -133,13 +133,42 @@ def liaison():
     tiles = os.environ.get('trail_map_tiles', '')
     if tiles not in map_tiles:
         fail('trail_map_tiles, when set, must be none')
+    # trail_map_fill=1 starts the map fitted to the window, for a display that only shows the map
+    fill = '  map_fill_window: true\n' if os.environ.get('trail_map_fill') == '1' else ''
+    # The vehicles come from NodeStatus; the ferry and the link columns come from the example's own
+    # messages through MAPPED sources, with no code in Liaison for either
     return app_block + Template('''http_address: "0.0.0.0"
 http_port: 50000
 load_shared_library: "$lib"
 pb_map_config {
   stale_timeout_seconds: 30
-$tiles}
-''').substitute(lib=examples_lib_dir + '/libgoby3_example_trail_messages.so', tiles=map_tiles[tiles])
+$tiles$fill  source { kind: NODE_STATUS }
+  source {
+    kind: MAPPED
+    type: "goby3_examples.trail.Contact"
+    group_regex: "^trail::contact$$"
+    layer: "Contacts"
+    default_type: SHIP
+    field { attribute: "name" path: "name" }
+    field { attribute: "x" path: "x" }
+    field { attribute: "y" path: "y" }
+    field { attribute: "heading" path: "course" }
+    field { attribute: "speed" path: "speed" }
+  }
+  source {
+    kind: MAPPED
+    type: "goby3_examples.trail.LinkReport"
+    group_regex: "^trail::link$$"
+    field { attribute: "name" path: "name" }
+    field { attribute: "link" header: "Link" path: "link" }
+    field { attribute: "interval" header: "Interval (s)" path: "interval" }
+  }
+}
+''').substitute(lib=examples_lib_dir + '/libgoby3_example_trail_messages.so', tiles=map_tiles[tiles],
+                fill=fill)
+
+def contact():
+    return app_block
 
 def manager():
     if role == 'topside':
@@ -175,6 +204,7 @@ generators = {
     'goby3_example_trail_topside_manager': manager,
     'goby3_example_trail_usv_manager': manager,
     'goby3_example_trail_auv_manager': manager,
+    'goby3_example_trail_contact': contact,
     'goby_moos_gateway': moos_gateway,
     'moos': moos,
     'bhv': bhv,

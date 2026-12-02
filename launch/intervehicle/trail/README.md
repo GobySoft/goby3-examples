@@ -12,6 +12,8 @@ A USV drives a survey line while AUVs trail it underwater, each relaying its pos
                                                                            the helm via goby_moos_gateway
 ```
 
+A ferry, `goby3_example_trail_contact` on the topside, runs back and forth across the survey area as a contact the vehicles do not report.
+
 Each vehicle runs `goby_basic_frontseat_simulator` and `goby_frontseat_interface` driven by a MOOS-IvP helm. Positions cross both links as the DCCL `NavigationReport` in `src/intervehicle/trail/nav.proto`; the topside republishes them as `NodeStatus` on `goby::middleware::frontseat::node_status`, which the Map tab reads. Both links are UDP multicast on this machine, with time-division MAC slots standing in for the real link rates.
 
 ## Running
@@ -25,9 +27,13 @@ cd launch/intervehicle/trail
 
 Then open <http://localhost:50000/map>. The AUVs report every few seconds and the USV more often. `CTRL+C` stops everything.
 
+`goby_liaison` keeps each vehicle's track from when it starts (for `history_seconds`, two hours by default), so the page can be opened at any point in the mission, and every browser shows the same tracks.
+
 - The layer control at the map's top right picks the background: GEBCO bathymetry or OpenStreetMap, with NOAA's depths and chart (US waters only) and OpenSeaMap's seamarks as overlays. Add ENC uploads an S-57 cell (`.000`, or NOAA's `.zip`), such as [US5MA1FJ](https://www.charts.noaa.gov/ENCs/US5MA1FJ.zip) for this area, which is kept in `~/.goby/liaison/enc` and drawn as another overlay. Converting it needs GDAL (`apt install gdal-bin`).
+- The ferry is drawn as a ship on its own Contacts layer, which the layer control switches off, and the list's Link and Interval columns say how each vehicle's positions arrive: by satellite, or acoustically and relayed by the USV, and how many seconds apart. Both come from this example's own messages (`trail::Contact` and `trail::LinkReport` in `src/intervehicle/trail/topside.proto`) through `MAPPED` sources in `config/trail.pb.cfg.py`, which map Liaison's attributes to their fields. Liaison has no code for either.
 - Show depth adds a gauge beside each AUV, from the surface at the top to 5000 m at the bottom on a log scale.
 - `trail_map_tiles=none ./all.launch` uses no tiles at all, as on a vessel with no internet connection.
+- Drag the bar under the map to make it taller, or use Expand to fit it to the window or Full screen to fill the screen. `trail_map_fill=1 ./all.launch` starts the map fitted to the window, for a topside display that only shows the map.
 - To add an AUV, raise `trail_n_auvs` on every line of `all.launch` and add another `auv.launch` line. The AUVs fan out from abeam to astern of the USV, 150 m off, each 10 m deeper than the last.
 
 Both links are UDP multicast, which reaches other machines on the network, so the ports are derived from the host name: copies on two machines do not hear each other. Set `trail_multicast_port` to choose them (the acoustic link uses the next port).
@@ -40,7 +46,7 @@ The simulation runs at 5x real time (`warp` in `config/trail.pb.cfg.py`). Config
 goby test run trail_test.yml
 ```
 
-Launches the mission and passes when the USV and both AUVs, at their trail depths, reach the topside.
+Launches the mission and passes when the USV and both AUVs, at their trail depths, reach the topside with link reports for the Map tab's columns, and the ferry is publishing its position.
 
 ## Map tab checklist
 
@@ -57,13 +63,20 @@ Run with the mission up and a browser on the Map tab. Selectors are the style cl
 | Follow | Pick usv in Follow; wait two updates; drag the map. | usv stays within 20 px of the map centre and its row is `.followed`; the drag sets Follow back to None. |
 | Fit all | Zoom in three times, click Fit all. | All markers are inside the map. |
 | Pause | Click Pause, wait 5 s, click Resume. | No marker moved while paused and the button read Resume; all moved after. |
-| Clear tracks | Click Clear tracks. | Tracks are empty; markers remain. |
+| Clear tracks | Click Clear tracks; then reload. | Tracks are empty and markers remain, in this browser only; the reload shows the kept tracks again. |
+| Open late | Start the mission, wait two minutes, then open the page. | Every vehicle's track already shows those two minutes. |
+| Two browsers | Open the page in two browser profiles and compare. | The same vehicles, positions and tracks in both. |
 | Show age | Check Show age. | Every marker's label shows the time since its last position (stale ones always do). |
 | Trail | Set the Trail slider to 30 s, then to All; stop auv0's manager with Trail at 30 s. | Each track shows only its last 30 s, then everything kept; auv0's trail empties 30 s after its last position. |
 | Layers | Open the layer control; pick OpenStreetMap and switch on the seamarks; reload. | Starts on GEBCO with the NOAA chart; tiles come from the chosen servers; the choice is kept after the reload. |
+| Contacts | Wait for the ferry; open the layer control and switch Contacts off, then on. | The ferry is a ship heading along its route, listed with X and Y; switching Contacts off hides it and leaves the vehicles; the choice is kept after a reload. |
+| Link columns | Wait for every vehicle to report twice. | Link reads SATELLITE for usv and ACOUSTIC_VIA_USV for the AUVs; Interval is a second or two for usv and longer for each AUV, which waits for its acoustic slot. |
 | Show depth | Check Show depth. | Each AUV has a gauge whose fill matches its depth on the log scale; the USV has none. |
 | Add ENC | Upload `US5MA1FJ.zip`. | The status reads Added US5MA1FJ; `~/.goby/liaison/enc/US5MA1FJ/geojson` holds its layers; the overlay ENC US5MA1FJ draws depth areas, contours and aids, and ENC soundings its soundings from zoom 15; each switches off without the other, and both are there after a reload. |
+| Height | Drag the bar under the map down 200 px; reload. | The map grows with the bar and keeps its new height after the reload; a second browser profile starts at 600 px. |
+| Expand | Click Expand; resize the window; click Restore. | The map fills the window below the controls and follows the resize; Restore returns to the dragged height. With `trail_map_fill=1` the map starts expanded. |
+| Full screen | Click Full screen; press Esc. | The map and its controls fill the screen and the bar is hidden; Esc returns to the dragged height. |
 | Tab switching | Open Scope for 15 s, return to Map. | Tracks include the points received while away; no console errors. |
 | Stale | Stop `goby3_example_trail_auv_manager` for auv0; wait 30 s. | auv0's marker and row are `.stale` with a growing age; the others are not; Fit all leaves auv0 out. |
-| Second session | Open the page in a second browser profile, then close it. | The first page keeps updating. |
+| Second session | Open the page in a second browser profile, then close it. | The first page keeps updating, and the second showed the tracks from before it opened. |
 | Visual | Screenshot each tile variant. | Arrows point along the tracks, labels are legible at the default zoom, and nothing overflows the page. |

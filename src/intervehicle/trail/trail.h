@@ -10,6 +10,7 @@
 #include <goby/util/geodesy.h>
 
 #include "trail/nav.pb.h"
+#include "trail/topside.pb.h"
 
 namespace trail
 {
@@ -21,6 +22,10 @@ namespace groups
 // numeric groups: the intervehicle layer sends the number, not the name
 constexpr goby::middleware::Group usv_nav{"trail::usv_nav", 1};
 constexpr goby::middleware::Group auv_nav{"trail::auv_nav", 2};
+
+// topside interprocess only, for goby_liaison's Map tab
+constexpr goby::middleware::Group contact{"trail::contact"};
+constexpr goby::middleware::Group link{"trail::link"};
 } // namespace groups
 
 constexpr int usv_vehicle_id = 1;
@@ -43,8 +48,7 @@ inline goby::middleware::Publisher<NavigationReport> nav_publisher()
 {
     return goby::middleware::Publisher<NavigationReport>(
         {},
-        [](NavigationReport& nav, const goby::middleware::Group& group)
-        {
+        [](NavigationReport& nav, const goby::middleware::Group& group) {
             nav.set_type(group == groups::usv_nav ? NavigationReport::USV : NavigationReport::AUV);
         });
 }
