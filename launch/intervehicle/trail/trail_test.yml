@@ -1,6 +1,7 @@
 # goby test run trail_test.yml
 # Launches the whole mission and checks that every vehicle's position and link report reach the
-# topside, and that the ferry publishes its position, all of which goby_liaison's Map tab reads.
+# topside with a line for each AUV's acoustic link, and that the ferry publishes its position,
+# all of which goby_liaison's Map tab reads.
 
 # the Contact and LinkReport the Map tab reads; run from this directory, as all.launch is
 load_shared_library: [../../../build/lib/libgoby3_example_trail_messages.so]
@@ -38,6 +39,17 @@ test:
           group: trail::link
           type: goby3_examples.trail.LinkReport
           match: 'name: "${VEHICLE}" link: ${LINK}'
+          timeout: 90
+    - name: ${AUV}'s acoustic link drawn
+      for_each:
+        - { AUV: auv0 }
+        - { AUV: auv1 }
+      expect:
+        # the Map tab's Acoustic links layer: a line from the USV to the AUV
+        - endpoint: topside
+          group: goby::middleware::map::feature
+          type: goby.middleware.protobuf.map.Feature
+          match: 'id: "acoustic_link_${AUV}" entity: "${AUV}"'
           timeout: 90
     - name: ferry crosses the survey area
       expect:
