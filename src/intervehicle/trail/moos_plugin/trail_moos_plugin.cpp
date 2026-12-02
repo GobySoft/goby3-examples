@@ -13,13 +13,15 @@ using goby::glog;
 
 namespace trail
 {
-// Posts the USV's position as a MOOS NODE_REPORT, which BHV_Trail treats as a contact
+// On an AUV: posts the USV's position as a MOOS NODE_REPORT, which BHV_Trail treats as a contact
 class USVContactTranslation : public goby::moos::Translator
 {
   public:
     USVContactTranslation(const goby::apps::moos::protobuf::GobyMOOSGatewayConfig& cfg)
         : goby::moos::Translator(cfg)
     {
+        if (cfg.interprocess().platform() == "usv")
+            return;
         goby()
             .interprocess()
             .subscribe<groups::usv_nav, NavigationReport,
@@ -47,14 +49,56 @@ class USVContactTranslation : public goby::moos::Translator
                << "TIME=" << moos_time << ","
                << "X=" << nav.x_with_units<quantity<si::length>>().value() << ","
                << "Y=" << nav.y_with_units<quantity<si::length>>().value() << ","
-               << "DEPTH=" << -nav.z_with_units<quantity<si::length>>().value() << ","
-               << "HDG="
+               << "DEPTH=" << -nav.z_with_units<quantity<si::length>>().value() << "," << "HDG="
                << nav.heading_with_units<quantity<boost::units::degree::plane_angle>>().value()
                << ","
                << "SPD=" << nav.speed_over_ground_with_units<quantity<si::velocity>>().value();
 
         glog.is_verbose() && glog << "NODE_REPORT: " << report.str() << std::endl;
         moos().comms().Notify("NODE_REPORT", report.str());
+    }
+};
+
+// On the USV: sets the helm's DEPLOY, RETURN and RETURN_UPDATE from the topside's commands
+class USVCommandTranslation : public goby::moos::Translator
+{
+  public:
+    USVCommandTranslation(const goby::apps::moos::protobuf::GobyMOOSGatewayConfig& cfg)
+        : goby::moos::Translator(cfg)
+    {
+        if (cfg.interprocess().platform() != "usv")
+            return;
+        goby()
+            .interprocess()
+            .subscribe<groups::command, Command, goby::middleware::MarshallingScheme::PROTOBUF>(
+                [this](const Command& command) { post(command); });
+    }
+
+  private:
+    void post(const Command& command)
+    {
+        glog.is_verbose() && glog << "Command: " << command.ShortDebugString() << std::endl;
+        auto& comms = moos().comms();
+        switch (command.kind())
+        {
+            case Command::STOP_SURVEY: comms.Notify("DEPLOY", "false"); break;
+            case Command::RESUME_SURVEY:
+                comms.Notify("RETURN", "false");
+                comms.Notify("DEPLOY", "true");
+                break;
+            case Command::RETURN:
+            {
+                using boost::units::quantity;
+                namespace si = boost::units::si;
+                std::stringstream points;
+                points << "points=" << command.return_x_with_units<quantity<si::length>>().value()
+                       << "," << command.return_y_with_units<quantity<si::length>>().value();
+                comms.Notify("RETURN_UPDATE", points.str());
+                comms.Notify("RETURN", "true");
+                comms.Notify("DEPLOY", "true");
+                break;
+            }
+        }
     }
 };
 } // namespace trail
@@ -66,6 +110,7 @@ extern "C"
             handler)
     {
         handler->launch_thread<trail::USVContactTranslation>();
+        handler->launch_thread<trail::USVCommandTranslation>();
     }
 
     void goby3_moos_gateway_unload(
@@ -73,5 +118,6 @@ extern "C"
             handler)
     {
         handler->join_thread<trail::USVContactTranslation>();
+        handler->join_thread<trail::USVCommandTranslation>();
     }
 }

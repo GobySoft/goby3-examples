@@ -59,3 +59,35 @@ message NavigationReport
     }
     required VehicleClass type = 8;
 }
+
+// From the topside to the USV over the satellite link: what goby_liaison's Map tab buttons and
+// menu send (see launch/intervehicle/trail/config/trail.pb.cfg.py)
+message Command
+{
+    option (dccl.msg) = {
+        codec_version: 4
+        id: 124
+        max_bytes: 32
+        unit_system: "si"
+    };
+
+    enum Kind
+    {
+        STOP_SURVEY = 1;
+        RESUME_SURVEY = 2;
+        RETURN = 3;  // to return_x, return_y
+    }
+    required Kind kind = 1;
+    optional double return_x = 2 [(dccl.field) = {
+        min: -10000
+        max: 10000
+        precision: 0
+        units { derived_dimensions: "length" }
+    }];
+    optional double return_y = 3 [(dccl.field) = {
+        min: -10000
+        max: 10000
+        precision: 0
+        units { derived_dimensions: "length" }
+    }];
+}

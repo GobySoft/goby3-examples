@@ -157,6 +157,16 @@ def mission_features():
   grid { spacing: 200 extent: 1800 }
 ''').substitute(box=box, line=' '.join(point(x, y) for x, y in line))
 
+def actions():
+    """Buttons and a map menu entry that command the USV, through topside_manager"""
+    def command(value):
+        return ('publish { group: "trail::command" type: "goby3_examples.trail.Command" '
+                'value: "' + value + '" }')
+    return ('  action { label: "Stop survey" ' + command('kind: STOP_SURVEY') + ' }\n'
+            '  action { label: "Resume survey" ' + command('kind: RESUME_SURVEY') + ' }\n'
+            '  action { label: "Return here" where: MAP_MENU confirm: true ' +
+            command('kind: RETURN return_x: $(XPOS) return_y: $(YPOS)') + ' }\n')
+
 def liaison():
     tiles = os.environ.get('trail_map_tiles', '')
     if tiles not in map_tiles:
@@ -171,7 +181,7 @@ load_shared_library: "$lib"
 pb_map_config {
   stale_timeout_seconds: 30
 $tiles$fill$features  source { kind: NODE_STATUS }
-  source {
+$actions  source {
     kind: MAPPED
     type: "goby3_examples.trail.Contact"
     group_regex: "^trail::contact$$"
@@ -193,7 +203,7 @@ $tiles$fill$features  source { kind: NODE_STATUS }
   }
 }
 ''').substitute(lib=examples_lib_dir + '/libgoby3_example_trail_messages.so', tiles=map_tiles[tiles],
-                fill=fill, features=mission_features())
+                fill=fill, features=mission_features(), actions=actions())
 
 def contact():
     return app_block
@@ -202,7 +212,8 @@ def manager():
     if role == 'topside':
         return app_block + 'usv_modem_id: {}\n'.format(satellite_modem_id(usv_id))
     if role == 'usv':
-        return app_block + 'vehicle_id: {}\n'.format(vehicle_id) + ''.join(
+        return app_block + 'vehicle_id: {}\ntopside_modem_id: {}\n'.format(
+            vehicle_id, satellite_modem_id(0)) + ''.join(
             'auv_modem_id: {}\n'.format(m) for m in auv_modem_ids)
     return app_block + 'vehicle_id: {}\nusv_modem_id: {}\n'.format(
         vehicle_id, acomms_modem_id(usv_id))

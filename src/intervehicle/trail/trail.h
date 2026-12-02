@@ -15,6 +15,7 @@
 namespace trail
 {
 using goby::middleware::frontseat::protobuf::NodeStatus;
+using goby3_examples::trail::Command;
 using goby3_examples::trail::NavigationReport;
 
 namespace groups
@@ -22,6 +23,13 @@ namespace groups
 // numeric groups: the intervehicle layer sends the number, not the name
 constexpr goby::middleware::Group usv_nav{"trail::usv_nav", 1};
 constexpr goby::middleware::Group auv_nav{"trail::auv_nav", 2};
+
+// topside to USV over the satellite link
+constexpr goby::middleware::Group command_link{"trail::command_link", 3};
+
+// interprocess only: commands from goby_liaison's Map tab on the topside, and to the MOOS
+// gateway on the USV
+constexpr goby::middleware::Group command{"trail::command"};
 
 // topside interprocess only, for goby_liaison's Map tab
 constexpr goby::middleware::Group contact{"trail::contact"};

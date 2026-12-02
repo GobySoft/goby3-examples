@@ -1,7 +1,8 @@
 # goby test run trail_test.yml
 # Launches the whole mission and checks that every vehicle's position and link report reach the
-# topside with a line for each AUV's acoustic link, and that the ferry publishes its position,
-# all of which goby_liaison's Map tab reads.
+# topside with a line for each AUV's acoustic link, that the ferry publishes its position, all
+# of which goby_liaison's Map tab reads, and that the commands its buttons send stop and restart
+# the USV.
 
 # the Contact and LinkReport the Map tab reads; run from this directory, as all.launch is
 load_shared_library: [../../../build/lib/libgoby3_example_trail_messages.so]
@@ -50,6 +51,34 @@ test:
           group: goby::middleware::map::feature
           type: goby.middleware.protobuf.map.Feature
           match: 'id: "acoustic_link_${AUV}" entity: "${AUV}"'
+          timeout: 90
+    # the Map tab's Stop survey and Resume survey buttons publish these on the topside, which
+    # topside_manager sends to the USV's helm
+    - name: Stop survey stops the USV
+      publish:
+        - endpoint: topside
+          group: trail::command
+          type: PROTOBUF/goby3_examples.trail.Command
+          value: "kind: STOP_SURVEY"
+      expect:
+        - endpoint: topside
+          group: goby::middleware::frontseat::node_status
+          type: goby.middleware.frontseat.protobuf.NodeStatus
+          match: 'name: "usv"'
+          condition: [{ field: speed.over_ground, op: LT, value: "0.2" }]
+          timeout: 90
+    - name: Resume survey restarts it
+      publish:
+        - endpoint: topside
+          group: trail::command
+          type: PROTOBUF/goby3_examples.trail.Command
+          value: "kind: RESUME_SURVEY"
+      expect:
+        - endpoint: topside
+          group: goby::middleware::frontseat::node_status
+          type: goby.middleware.frontseat.protobuf.NodeStatus
+          match: 'name: "usv"'
+          condition: [{ field: speed.over_ground, op: GT, value: "1" }]
           timeout: 90
     - name: ferry crosses the survey area
       expect:
