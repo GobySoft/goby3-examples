@@ -10,8 +10,9 @@
 
 using Base = goby::zeromq::SingleThreadApplication<goby3_examples::trail::ContactConfig>;
 
-// A ferry running back and forth across the survey area, published topside as a
-// trail::Contact: a contact the vehicles do not report, for the Map tab's Contacts layer
+// A ferry running back and forth across the survey area, as the USV's AIS receiver hears it:
+// published on the USV as a trail::Contact for its helm to avoid, and relayed to the topside
+// for the Map tab's Contacts layer
 class Contact : public Base
 {
   public:
@@ -41,7 +42,9 @@ class Contact : public Base
         double course = std::atan2(outbound ? dx : -dx, outbound ? dy : -dy) * 180 / M_PI;
         contact.set_course(course < 0 ? course + 360 : course);
         contact.set_speed(cfg().speed());
-        interprocess().publish<trail::groups::contact>(contact);
+        interprocess()
+            .publish<trail::groups::contact, trail::Contact,
+                     goby::middleware::MarshallingScheme::PROTOBUF>(contact);
     }
 
     goby::time::SITime start_;

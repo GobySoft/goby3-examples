@@ -60,6 +60,35 @@ class USVContactTranslation : public goby::moos::Translator
 };
 
 // On the USV: sets the helm's DEPLOY, RETURN and RETURN_UPDATE from the topside's commands
+// The contacts the USV's AIS receiver hears, as NODE_REPORTs for its helm's collision avoidance
+class USVAISTranslation : public goby::moos::Translator
+{
+  public:
+    USVAISTranslation(const goby::apps::moos::protobuf::GobyMOOSGatewayConfig& cfg)
+        : goby::moos::Translator(cfg)
+    {
+        if (cfg.interprocess().platform() != "usv")
+            return;
+        goby()
+            .interprocess()
+            .subscribe<groups::contact, Contact, goby::middleware::MarshallingScheme::PROTOBUF>(
+                [this](const Contact& contact) { post_node_report(contact); });
+    }
+
+  private:
+    void post_node_report(const Contact& contact)
+    {
+        std::stringstream report;
+        report << std::setprecision(std::numeric_limits<double>::digits10)
+               << "NAME=" << contact.name() << ",TYPE=SHIP,"
+               << "TIME=" << goby::time::SystemClock::now<goby::time::SITime>().value() << ","
+               << "X=" << contact.x() << ",Y=" << contact.y() << ",HDG=" << contact.course()
+               << ",SPD=" << contact.speed();
+        glog.is_verbose() && glog << "NODE_REPORT: " << report.str() << std::endl;
+        moos().comms().Notify("NODE_REPORT", report.str());
+    }
+};
+
 class USVCommandTranslation : public goby::moos::Translator
 {
   public:
@@ -125,6 +154,7 @@ extern "C"
     {
         handler->launch_thread<trail::USVContactTranslation>();
         handler->launch_thread<trail::USVCommandTranslation>();
+        handler->launch_thread<trail::USVAISTranslation>();
     }
 
     void goby3_moos_gateway_unload(
@@ -133,5 +163,6 @@ extern "C"
     {
         handler->join_thread<trail::USVContactTranslation>();
         handler->join_thread<trail::USVCommandTranslation>();
+        handler->join_thread<trail::USVAISTranslation>();
     }
 }

@@ -16,6 +16,7 @@ namespace trail
 {
 using goby::middleware::frontseat::protobuf::NodeStatus;
 using goby3_examples::trail::Command;
+using goby3_examples::trail::Contact;
 using goby3_examples::trail::NavigationReport;
 
 namespace groups
@@ -31,8 +32,13 @@ constexpr goby::middleware::Group command_link{"trail::command_link", 3};
 // gateway on the USV
 constexpr goby::middleware::Group command{"trail::command"};
 
-// topside interprocess only, for goby_liaison's Map tab
+// USV to topside over the satellite link: the contacts its AIS receiver hears
+constexpr goby::middleware::Group contact_link{"trail::contact_link", 4};
+
+// interprocess on the USV (from its AIS receiver) and the topside (relayed), for the USV's helm
+// and goby_liaison's Map tab
 constexpr goby::middleware::Group contact{"trail::contact"};
+// topside interprocess only, for goby_liaison's Map tab
 constexpr goby::middleware::Group link{"trail::link"};
 } // namespace groups
 

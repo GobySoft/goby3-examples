@@ -136,6 +136,11 @@ def survey_line():
     points = re.search(r'polygon\s*=\s*([-\d.,:]+)', text).group(1).split(':')
     return [tuple(float(v) for v in p.split(',')) for p in points]
 
+def ferry_cpa():
+    """The closest the USV's helm aims to pass the ferry, from usv.bhv itself"""
+    text = open(config_dir + '/usv.bhv').read()
+    return float(re.search(r'min_util_cpa_dist\s*=\s*([\d.]+)', text).group(1))
+
 def mission_features():
     """The survey line and an op box 300 m outside it, for the Map tab's Mission layer"""
     line = survey_line()
@@ -154,8 +159,13 @@ def mission_features():
     style { stroke: "#e36034" stroke_width: 1.5 opacity: 0.7 }
     part { path { $line } }
   }
+  feature {
+    id: "ferry_cpa" label: "Ferry CPA" layer: "Contacts"
+    style { stroke: "#7a5c00" stroke_width: 1.5 dashed: true fill_opacity: 0.05 }
+    part { circle { center { relative_to: "ferry" } radius: $cpa } }
+  }
   grid { spacing: 200 extent: 1800 }
-''').substitute(box=box, line=' '.join(point(x, y) for x, y in line))
+''').substitute(box=box, line=' '.join(point(x, y) for x, y in line), cpa='{:g}'.format(ferry_cpa()))
 
 def actions():
     """Buttons and a map menu entry that command the USV, through topside_manager; Send survey
