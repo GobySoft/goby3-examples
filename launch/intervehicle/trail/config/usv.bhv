@@ -2,13 +2,15 @@ initialize DEPLOY = true
 initialize RETURN = false
 initialize MOOS_MANUAL_OVERRIDE = false
 
-// a meandering survey line, driven back and forth
+// a meandering survey line, driven back and forth; goby_liaison's Map tab can replace it ("Send
+// survey"), which sets SURVEY_UPDATE
 Behavior = BHV_Waypoint
 {
   name      = survey
   pwt       = 100
   condition = DEPLOY = true
   condition = RETURN = false
+  updates   = SURVEY_UPDATE
 
   speed          = 1.5
   lead           = 8

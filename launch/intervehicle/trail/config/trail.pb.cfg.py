@@ -158,12 +158,15 @@ def mission_features():
 ''').substitute(box=box, line=' '.join(point(x, y) for x, y in line))
 
 def actions():
-    """Buttons and a map menu entry that command the USV, through topside_manager"""
-    def command(value):
+    """Buttons and a map menu entry that command the USV, through topside_manager; Send survey
+    sends the route built by right-clicking the map (Add to route)"""
+    def command(value, point=''):
         return ('publish { group: "trail::command" type: "goby3_examples.trail.Command" '
-                'value: "' + value + '" }')
+                'value: "' + value + '"' + (' point: "' + point + '"' if point else '') + ' }')
     return ('  action { label: "Stop survey" ' + command('kind: STOP_SURVEY') + ' }\n'
             '  action { label: "Resume survey" ' + command('kind: RESUME_SURVEY') + ' }\n'
+            '  action { label: "Send survey" confirm: true ' +
+            command('kind: NEW_SURVEY $(POINTS)', 'survey_point { x: $(XPOS) y: $(YPOS) }') + ' }\n'
             '  action { label: "Return here" where: MAP_MENU confirm: true ' +
             command('kind: RETURN return_x: $(XPOS) return_y: $(YPOS)') + ' }\n')
 

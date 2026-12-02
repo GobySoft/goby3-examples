@@ -1,8 +1,8 @@
 # goby test run trail_test.yml
 # Launches the whole mission and checks that every vehicle's position and link report reach the
 # topside with a line for each AUV's acoustic link, that the ferry publishes its position, all
-# of which goby_liaison's Map tab reads, and that the commands its buttons send stop and restart
-# the USV.
+# of which goby_liaison's Map tab reads, that the commands its buttons send stop and restart
+# the USV, and that sending a new survey redraws the survey line.
 
 # the Contact and LinkReport the Map tab reads; run from this directory, as all.launch is
 load_shared_library: [../../../build/lib/libgoby3_example_trail_messages.so]
@@ -80,6 +80,20 @@ test:
           match: 'name: "usv"'
           condition: [{ field: speed.over_ground, op: GT, value: "1" }]
           timeout: 90
+    # the Map tab's Send survey, with a route of three points; topside_manager redraws the
+    # survey line as it sends the command
+    - name: Send survey replaces the survey line
+      publish:
+        - endpoint: topside
+          group: trail::command
+          type: PROTOBUF/goby3_examples.trail.Command
+          value: "kind: NEW_SURVEY survey_point { x: 200 y: 0 } survey_point { x: 200 y: 200 } survey_point { x: 0 y: 200 }"
+      expect:
+        - endpoint: topside
+          group: goby::middleware::map::feature
+          type: goby.middleware.protobuf.map.Feature
+          match: 'id: "survey" part { path { point { x: 200 y: 0 } point { x: 200 y: 200 } point { x: 0 y: 200 } } }'
+          timeout: 30
     - name: ferry crosses the survey area
       expect:
         # the Map tab's Contacts layer

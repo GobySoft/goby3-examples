@@ -42,8 +42,22 @@ class TopsideManager : public Base
                        goby::middleware::MarshallingScheme::PROTOBUF>(
                 [this](const trail::Command& command)
                 {
+                    const auto max_points = trail::Command::descriptor()
+                                                ->FindFieldByName("survey_point")
+                                                ->options()
+                                                .GetExtension(dccl::field)
+                                                .max_repeat();
+                    if (command.survey_point_size() > max_points)
+                    {
+                        glog.is_warn() &&
+                            glog << "Not sending a survey of " << command.survey_point_size()
+                                 << " points; the most is " << max_points << std::endl;
+                        return;
+                    }
                     glog.is_verbose() && glog << "Sending " << command.ShortDebugString()
                                               << std::endl;
+                    if (command.kind() == trail::Command::NEW_SURVEY)
+                        draw_survey(command);
                     // only one group carries commands, so the message need not say which
                     intervehicle().publish<trail::groups::command_link>(
                         command, goby::middleware::Publisher<trail::Command>(
@@ -101,6 +115,27 @@ class TopsideManager : public Base
         auto& path = *feature.add_part()->mutable_path();
         path.add_point()->set_relative_to("usv");
         path.add_point()->set_relative_to(auv);
+        interprocess().publish<goby::middleware::map::groups::feature>(feature);
+    }
+
+    // Replaces the Map tab's survey line (configured with the same id) with the one sent
+    void draw_survey(const trail::Command& command)
+    {
+        goby::middleware::protobuf::map::Feature feature;
+        feature.set_id("survey");
+        feature.set_label("Survey line");
+        feature.set_layer("Mission");
+        auto& style = *feature.mutable_style();
+        style.set_stroke("#e36034");
+        style.set_stroke_width(1.5);
+        style.set_opacity(0.7);
+        auto& path = *feature.add_part()->mutable_path();
+        for (const auto& survey_point : command.survey_point())
+        {
+            auto& point = *path.add_point();
+            point.set_x(survey_point.x());
+            point.set_y(survey_point.y());
+        }
         interprocess().publish<goby::middleware::map::groups::feature>(feature);
     }
 
